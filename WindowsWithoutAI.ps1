@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Turns off the AI features in Windows 11 with Microsoft's own switches, and can undo every change.
+  Turns off the AI features in Windows 11 with Microsoft's own switches, with a preview and undo.
 
 .DESCRIPTION
   Run without options for a menu. Status and Preview change nothing and need no administrator rights.
@@ -45,7 +45,7 @@ param(
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 
-$script:Version = '1.0.0'
+$script:Version = '1.0.1'
 $script:TaskName = 'WindowsWithoutAI'
 # Only administrators can write here, so nobody else can change the undo file or the script that the task runs.
 $script:DataDir = Join-Path $env:ProgramFiles 'WindowsWithoutAI'
@@ -54,7 +54,7 @@ $script:TestPrefix = $null
 $script:TestSid = $null
 
 $script:Groups = @(
-  @{ Name = 'copilot'; Title = 'Copilot'; Default = $true; Warning = 'Removes the Copilot app for all accounts on this PC.' }
+  @{ Name = 'copilot'; Title = 'Copilot'; Default = $true; Warning = 'Removes the Copilot app for all accounts on this PC. Undo installs it for one account only.' }
   @{ Name = 'recall'; Title = 'Recall'; Default = $true; Warning = 'Windows deletes saved Recall snapshots. Undo cannot bring them back.' }
   @{ Name = 'clicktodo'; Title = 'Click to Do'; Default = $true; Warning = '' }
   @{ Name = 'paint'; Title = 'AI in Paint'; Default = $true; Warning = '' }
@@ -62,26 +62,27 @@ $script:Groups = @(
   @{ Name = 'settings'; Title = 'AI agent in Settings search'; Default = $true; Warning = '' }
   @{ Name = 'apps'; Title = 'Text and image generation for apps'; Default = $true; Warning = '' }
   @{ Name = 'edge'; Title = 'AI in Microsoft Edge'; Default = $true; Warning = 'Also hides the Edge sidebar. Edge will say it is managed by an organization.' }
-  @{ Name = 'office'; Title = 'Copilot in Office'; Default = $false; Warning = 'Also turns off Designer, Translator, text predictions and automatic alt text.' }
+  @{ Name = 'office'; Title = 'Office features that analyze documents'; Default = $false; Warning = 'Also turns off Designer, Translator, text predictions and automatic alt text.' }
 )
 
 $ai = 'SOFTWARE\Policies\Microsoft\Windows\WindowsAI'
 $paint = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint'
 $edge = 'SOFTWARE\Policies\Microsoft\Edge'
 
-# Id is stored in undo files: never rename or remove one. Editions says where Microsoft supports the switch.
+# Id is stored in undo files: never rename or remove one. Editions says where Microsoft supports the switch,
+# and Insider that Microsoft lists it for Windows Insider Preview builds.
 $script:Items = @(
   @{ Id = 'copilot-app'; Group = 'copilot'; Type = 'App'; Name = 'Microsoft.Copilot'; StoreId = '9NHT9RB2F4HD'; Editions = 'all'; Title = 'Copilot app' }
   @{ Id = 'copilot-windows'; Group = 'copilot'; Type = 'Reg'; Hive = 'User'; Key = 'SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot'; Name = 'TurnOffWindowsCopilot'; Value = 1; Editions = 'pro'; Title = 'Older Copilot built into Windows' }
   @{ Id = 'recall-enable'; Group = 'recall'; Type = 'Reg'; Hive = 'Machine'; Key = $ai; Name = 'AllowRecallEnablement'; Value = 0; Editions = 'pro'; Title = 'Recall can be turned on' }
   @{ Id = 'recall-snapshots'; Group = 'recall'; Type = 'Reg'; Hive = 'Machine'; Key = $ai; Name = 'DisableAIDataAnalysis'; Value = 1; Editions = 'pro'; Title = 'Saving screen snapshots' }
   @{ Id = 'recall-feature'; Group = 'recall'; Type = 'Feature'; Name = 'Recall'; Editions = 'all'; Title = 'Recall Windows feature' }
-  @{ Id = 'clicktodo'; Group = 'clicktodo'; Type = 'Reg'; Hive = 'Machine'; Key = $ai; Name = 'DisableClickToDo'; Value = 1; Editions = 'pro'; Title = 'Click to Do' }
+  @{ Id = 'clicktodo'; Group = 'clicktodo'; Type = 'Reg'; Hive = 'Machine'; Key = $ai; Name = 'DisableClickToDo'; Value = 1; Editions = 'pro'; Insider = $true; Title = 'Click to Do' }
   @{ Id = 'paint-cocreator'; Group = 'paint'; Type = 'Reg'; Hive = 'Machine'; Key = $paint; Name = 'DisableCocreator'; Value = 1; Editions = 'pro'; Title = 'Cocreator' }
   @{ Id = 'paint-fill'; Group = 'paint'; Type = 'Reg'; Hive = 'Machine'; Key = $paint; Name = 'DisableGenerativeFill'; Value = 1; Editions = 'pro'; Title = 'Generative fill' }
   @{ Id = 'paint-image'; Group = 'paint'; Type = 'Reg'; Hive = 'Machine'; Key = $paint; Name = 'DisableImageCreator'; Value = 1; Editions = 'pro'; Title = 'Image Creator' }
   @{ Id = 'notepad'; Group = 'notepad'; Type = 'Reg'; Hive = 'Machine'; Key = 'SOFTWARE\Policies\WindowsNotepad'; Name = 'DisableAIFeatures'; Value = 1; Editions = 'all'; Title = 'Writing tools' }
-  @{ Id = 'settings-agent'; Group = 'settings'; Type = 'Reg'; Hive = 'Machine'; Key = $ai; Name = 'DisableSettingsAgent'; Value = 1; Editions = 'enterprise'; Title = 'AI agent in Settings search' }
+  @{ Id = 'settings-agent'; Group = 'settings'; Type = 'Reg'; Hive = 'Machine'; Key = $ai; Name = 'DisableSettingsAgent'; Value = 1; Editions = 'enterprise'; Insider = $true; Title = 'AI agent in Settings search' }
   @{ Id = 'apps-models'; Group = 'apps'; Type = 'Reg'; Hive = 'Machine'; Key = 'SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'; Name = 'LetAppsAccessSystemAIModels'; Value = 2; Editions = 'all'; Title = 'Apps using the AI models in Windows' }
   @{ Id = 'edge-toolbar'; Group = 'edge'; Type = 'Reg'; Hive = 'Machine'; Key = $edge; Name = 'Microsoft365CopilotChatIconEnabled'; Value = 0; Editions = 'all'; Title = 'Copilot button in the toolbar' }
   @{ Id = 'edge-sidebar'; Group = 'edge'; Type = 'Reg'; Hive = 'Machine'; Key = $edge; Name = 'HubsSidebarEnabled'; Value = 0; Editions = 'all'; Title = 'Sidebar' }
@@ -93,7 +94,7 @@ $script:Items = @(
   @{ Id = 'edge-themes'; Group = 'edge'; Type = 'Reg'; Hive = 'Machine'; Key = $edge; Name = 'AIGenThemesEnabled'; Value = 0; Editions = 'all'; Title = 'AI themes' }
   @{ Id = 'edge-api'; Group = 'edge'; Type = 'Reg'; Hive = 'Machine'; Key = $edge; Name = 'BuiltInAIAPIsEnabled'; Value = 0; Editions = 'all'; Title = 'AI functions for websites' }
   @{ Id = 'edge-model'; Group = 'edge'; Type = 'Reg'; Hive = 'Machine'; Key = $edge; Name = 'GenAILocalFoundationalModelSettings'; Value = 1; Editions = 'all'; Title = 'AI model download' }
-  @{ Id = 'office-content'; Group = 'office'; Type = 'Reg'; Hive = 'User'; Key = 'SOFTWARE\Policies\Microsoft\office\16.0\common\privacy'; Name = 'usercontentdisabled'; Value = 2; Editions = 'all'; Title = 'Features that analyze your documents' }
+  @{ Id = 'office-content'; Group = 'office'; Type = 'Reg'; Hive = 'User'; Key = 'SOFTWARE\Policies\Microsoft\office\16.0\common\privacy'; Name = 'usercontentdisabled'; Value = 2; Editions = 'all'; Title = 'Features that analyze documents, such as Copilot' }
 )
 
 # --- Windows access ---
@@ -270,8 +271,11 @@ function Get-ItemState($item, $sid) {
 }
 
 function Get-EditionNote($item, $edition) {
-  if ($item.Editions -eq 'pro' -and $edition -eq 'home') { return 'Pro or higher' }
-  if ($item.Editions -eq 'enterprise' -and $edition -ne 'enterprise') { return 'Enterprise or Education' }
+  $notes = @()
+  if ($item.Editions -eq 'pro' -and $edition -eq 'home') { $notes += 'Pro or higher' }
+  if ($item.Editions -eq 'enterprise' -and $edition -ne 'enterprise') { $notes += 'Enterprise or Education' }
+  if ($item.ContainsKey('Insider')) { $notes += 'Insider builds' }
+  $notes -join ', '
 }
 
 function Select-Items([string[]]$only, [string[]]$skip, [switch]$all) {
@@ -308,7 +312,7 @@ function Write-GroupTitle($name) {
 function Show-EditionHint($items, $edition) {
   if (@($items | Where-Object { Get-EditionNote $_ $edition }).Count) {
     Write-Host ''
-    Write-Host 'Your Windows edition may ignore switches with a note such as "Pro or higher".' -ForegroundColor DarkGray
+    Write-Host 'Your Windows may ignore switches with a note such as "Pro or higher" or "Insider builds".' -ForegroundColor DarkGray
   }
 }
 
@@ -385,17 +389,30 @@ function Restore-Change($item, $change) {
         Set-RegValue $item $change.sid $value $change.kind
       } else { Remove-RegValue $item $change.sid @($change.createdKeys) }
     }
-    'App' { if (-not @(Get-App $item.Name).Count) { Install-App $item.StoreId } }
+    'App' {
+      if (-not @(Get-App $item.Name).Count) {
+        Install-App $item.StoreId
+        Write-Host "  Installed for this account only. Other accounts: https://apps.microsoft.com/detail/$($item.StoreId)" -ForegroundColor Yellow
+      }
+    }
     'Feature' { Set-Feature $item.Name $true }
   }
+}
+
+# Newest first, so that created keys are empty when their turn comes. Policies go before features and apps,
+# because Windows can refuse to turn Recall on while its policy still blocks it.
+function Get-UndoOrder($changes) {
+  $list = @($changes)
+  [array]::Reverse($list)
+  $policies = @($script:Items | Where-Object { $_.Type -eq 'Reg' } | ForEach-Object { $_.Id })
+  @($list | Where-Object { $policies -contains $_.id }) + @($list | Where-Object { $policies -notcontains $_.id })
 }
 
 function Invoke-Undo($items, [bool]$preview) {
   $failed = 0
   $changes = @(Read-UndoFile)
   if (-not $changes.Count) { Write-Host 'Nothing to undo.'; return 0 }
-  $order = @($changes)
-  [array]::Reverse($order)
+  $order = @(Get-UndoOrder $changes)
   Write-Host ''
   foreach ($change in $order) {
     $item = $items | Where-Object { $_.Id -eq $change.id }
@@ -423,6 +440,29 @@ function Invoke-Undo($items, [bool]$preview) {
 function Get-TaskArguments($path, $items) {
   $groups = @($items | ForEach-Object { $_.Group } | Select-Object -Unique) -join ','
   "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$path`" -Apply -Yes -Only $groups"
+}
+
+function Get-GroupsFromArguments([string]$arguments) {
+  if ($arguments -notmatch '-Only (\S+)') { return }
+  $names = @($script:Groups | ForEach-Object { $_.Name })
+  $Matches[1] -split ',' | Where-Object { $names -contains $_ }
+}
+
+function Get-TaskGroups {
+  $task = Get-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue
+  if ($task) { Get-GroupsFromArguments $task.Actions[0].Arguments }
+}
+
+# After an undo of some groups, the check goes on for the others.
+function Update-Task($undone) {
+  $names = @($undone | ForEach-Object { $_.Group })
+  $rest = @(Get-TaskGroups | Where-Object { $names -notcontains $_ })
+  $copy = Join-Path $script:DataDir 'WindowsWithoutAI.ps1'
+  if (-not $rest.Count -or -not (Test-Path -LiteralPath $copy)) { Uninstall-Task; return }
+  # A check that still runs would block things again during the undo.
+  Stop-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue
+  Install-Task $copy (Select-Items $rest @())
+  Write-Host "The check after each sign-in goes on for: $($rest -join ', ')"
 }
 
 function Install-Task($source, $items) {
@@ -505,9 +545,9 @@ function Invoke-Main($command, [string[]]$only, [string[]]$skip, [bool]$preview,
   if ($command -eq 'Undo') {
     if (-not $yes -and -not (Confirm-Choice 'Put back what this script changed?')) { return 0 }
     # The task would block everything again at the next sign-in.
-    Uninstall-Task
+    Update-Task $items
     $failed = Invoke-Undo $items $false
-    Uninstall-Task
+    if (-not @(Get-TaskGroups).Count) { Uninstall-Task }
   } else {
     if ($keepOff -and -not $script:SourcePath) { throw 'KeepOff needs the script as a file. Download it first.' }
     Show-Warnings $items

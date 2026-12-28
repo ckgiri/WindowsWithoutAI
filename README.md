@@ -1,15 +1,15 @@
 # WindowsWithoutAI
 
-Turns off Copilot, Recall and the other AI features in Windows 11, and can undo every change it makes.
+Turns off Copilot, Recall and the other AI features in Windows 11, with a preview and undo.
 
 [![CI](https://github.com/ckgiri/WindowsWithoutAI/actions/workflows/ci.yml/badge.svg)](https://github.com/ckgiri/WindowsWithoutAI/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 - **It uses Microsoft's own switches.** They are the same settings that companies use on their PCs. It deletes no Windows system files, so Windows Update, File Explorer, `sfc` and `dism` have nothing to repair.
-- **Undo is always on.** It saves each old value before it changes it.
+- **Undo is always on.** It saves each old value before it changes it. [Two things](#limits) cannot come back completely.
 - **You can look first.** The preview lists every change and makes none.
 - **You can keep it off.** If an update turns something back on, the next sign-in turns it off again.
-- **It is one readable file.** It works in Windows PowerShell 5.1 and PowerShell 7. You do not need to turn off your antivirus.
+- **It is one readable file.** It works in Windows PowerShell 5.1 and PowerShell 7.
 
 ## Use
 
@@ -30,20 +30,22 @@ To put everything back, run the second line again and choose **Undo**.
 
 | Group | What it blocks | Good to know |
 | --- | --- | --- |
-| `copilot` | The Copilot app and the older Copilot in Windows | Removes the app for all accounts. Undo installs it again from the Microsoft Store. |
+| `copilot` | The Copilot app and the older Copilot in Windows | Removes the app for all accounts. Undo installs it for one account only. |
 | `recall` | Recall and its screen snapshots | **Windows deletes saved snapshots. Undo cannot bring them back.** |
-| `clicktodo` | Click to Do | |
+| `clicktodo` | Click to Do | Microsoft lists this switch for Windows Insider Preview builds. |
 | `paint` | Cocreator, generative fill and Image Creator | |
 | `notepad` | Writing tools | |
-| `settings` | The AI agent in Settings search | |
+| `settings` | The AI agent in Settings search | Microsoft lists this switch for Windows Insider Preview builds. |
 | `apps` | Apps that use the AI models in Windows | |
 | `edge` | Copilot, AI writing, AI themes, AI functions for websites and the AI model download | Hides the whole sidebar. Edge says it is "managed by your organization". |
-| `office` | Copilot and other features that analyze your documents | **Off by default**, because it also turns off Designer, Translator, text predictions and automatic alt text. |
+| `office` | Office features that analyze your documents, which can include Copilot | **Not included by default**, because it also turns off Designer, Translator, text predictions and automatic alt text. |
 
 ## Limits
 
+- **Undo has two limits.** It cannot bring back Recall snapshots that Windows deleted. It installs the Copilot app only for the account that runs it, so other and new accounts need the [Microsoft Store](https://apps.microsoft.com/detail/9NHT9RB2F4HD).
 - **Windows Home:** Microsoft supports the switches for Recall, Click to Do and Paint on Pro or higher. Home may ignore them. The script marks them. On Home, it also turns off the Recall feature itself, which does not depend on the edition.
-- **Settings search:** Microsoft supports this switch on Enterprise and Education only.
+- **Click to Do and Settings search:** Microsoft lists both switches for Windows Insider Preview builds, and Settings search only for Enterprise and Education. Normal builds may ignore them.
+- **Copilot in Office:** The `office` switch may not turn off all of Copilot. Word, Excel and PowerPoint also have an **Enable Copilot** checkbox in their options.
 - **Edge with a personal Microsoft account:** Microsoft says that all Edge switches except the model download skip a profile that is signed in with a personal account. Turn Copilot off in the Edge settings there.
 - **"Blocked" means that the switch is set.** The script cannot see whether an app obeys it.
 - **AI system files stay on the disk.** This script turns features off and does not free disk space.
@@ -58,6 +60,7 @@ To put everything back, run the second line again and choose **Undo**.
 .\WindowsWithoutAI.ps1 -Apply -Only copilot,recall   # these two only
 .\WindowsWithoutAI.ps1 -Apply -KeepOff               # check again after each sign-in
 .\WindowsWithoutAI.ps1 -Undo                         # put everything back
+.\WindowsWithoutAI.ps1 -Undo -Only paint             # put back one group
 ```
 
 `-Yes` skips the question, for use in other scripts. The exit code is 1 if a change failed. `-Status` and `-Preview` need no administrator rights.

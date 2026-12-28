@@ -91,6 +91,12 @@ try {
   $message = try { Select-Items @('pain') @(); '' } catch { $_.Exception.Message }
   Check 'a wrong group name gives a clear error' ($message -like "Unknown group 'pain'*")
   Check 'the task repeats the chosen groups' ((Get-TaskArguments 'C:\a b\x.ps1' (Select-Items @('paint', 'edge') @())) -like '*-File "C:\a b\x.ps1" -Apply -Yes -Only paint,edge')
+  Check 'the groups of the task can be read back' ((@(Get-GroupsFromArguments (Get-TaskArguments 'C:\a b\x.ps1' (Select-Items @('paint', 'edge') @()))) -join ',') -eq 'paint,edge')
+  $order = @(Get-UndoOrder @($script:Items | ForEach-Object { [pscustomobject]@{ id = $_.Id } }) | ForEach-Object { $_.id })
+  Check 'undo keeps every change' ($order.Count -eq $script:Items.Count)
+  Check 'undo removes the Recall policy before it turns Recall on' ([array]::IndexOf($order, 'recall-feature') -gt [array]::IndexOf($order, 'recall-enable'))
+  Check 'Insider switches have a note on every edition' ((Get-EditionNote ($script:Items | Where-Object { $_.Group -eq 'settings' }) 'enterprise') -eq 'Insider builds')
+  Check 'supported switches have no note' (-not (Get-EditionNote ($script:Items | Where-Object { $_.Group -eq 'notepad' }) 'home'))
 } finally {
   if (Test-Path $root) { Remove-Item $root -Recurse -Force }
   if (Test-Path $script:DataDir) { Remove-Item $script:DataDir -Recurse -Force }
@@ -119,6 +125,10 @@ if ($Real) {
   }
   Check 'real: the task turns a switch off again' $fixed
   for ($i = 0; $i -lt 60 -and (Get-ScheduledTask -TaskName WindowsWithoutAI).State -eq 'Running'; $i++) { Start-Sleep -Seconds 1 }
+
+  & $exe -NoProfile -ExecutionPolicy Bypass -File $file -Undo -Yes -Only paint | Out-Host
+  Check 'real: undo of one group keeps the task for the others' ((@(Get-TaskGroups) -join ',') -eq ($all -replace 'paint,', ''))
+  Check 'real: undo of one group keeps the other switches' ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Edge').HubsSidebarEnabled -eq 0)
 
   & $exe -NoProfile -ExecutionPolicy Bypass -File $file -Undo -Yes | Out-Host
   Check 'real: undo exits with 0' ($LASTEXITCODE -eq 0)

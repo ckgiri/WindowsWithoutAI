@@ -1,0 +1,24 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches the version
+        run: |
+          if (-not (Select-String -Path WindowsWithoutAI.ps1 -SimpleMatch "Version = '$($env:GITHUB_REF_NAME.Substring(1))'")) { throw 'Tag and version differ.' }
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/run.ps1 -Real
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "$((Get-FileHash WindowsWithoutAI.ps1).Hash)  WindowsWithoutAI.ps1" | Out-File SHA256SUMS.txt -Encoding ascii
+          gh release create $env:GITHUB_REF_NAME WindowsWithoutAI.ps1 SHA256SUMS.txt --generate-notes
